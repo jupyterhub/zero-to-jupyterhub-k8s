@@ -107,9 +107,11 @@ def _fallback_escape_slug(name: str) -> str:
             name, safe=_escape_slug_safe_chars, escape_char="-"
         ).lower()
     return "".join(
-        c
-        if c in _escape_slug_safe_chars
-        else "".join(f"-{b:x}" for b in c.encode("utf-8"))
+        (
+            c
+            if c in _escape_slug_safe_chars
+            else "".join(f"-{b:x}" for b in c.encode("utf-8"))
+        )
         for c in name
     )
 
