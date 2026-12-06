@@ -68,11 +68,26 @@ def _is_valid_default(s: str) -> bool:
 
 
 def _extract_safe_name(name: str, max_length: int) -> str:
-    """Extract a lowercase alphanumeric/hyphen substring up to *max_length*."""
-    safe_name = _non_alphanum_pattern.sub("-", name.lower()).strip("-")
-    if len(safe_name) > max_length:
-        safe_name = safe_name[:max_length]
-    return safe_name.rstrip("-")
+    """Generate safe substring of a name.
+
+    Guarantees:
+    - always starts with a lowercase letter
+    - always ends with a lowercase letter or number
+    - never more than one hyphen in a row (no '--')
+    - only contains lowercase letters, numbers, and hyphens
+    - length at least 1 ('x' if no safe characters found)
+    - length at most *max_length*
+    """
+    # compute safe subset of characters
+    safe_name = _non_alphanum_pattern.sub("-", name.lower())
+    # truncate to max_length, strip leading/trailing hyphens
+    safe_name = safe_name.lstrip("-")[:max_length].rstrip("-")
+    # ensure starts with letter
+    if not safe_name:
+        safe_name = "x"
+    elif not safe_name.startswith(_alpha):
+        safe_name = f"x-{safe_name}"[:max_length].rstrip("-")
+    return safe_name
 
 
 def _strip_and_hash(name: str, max_length: int = 32) -> str:
@@ -82,8 +97,6 @@ def _strip_and_hash(name: str, max_length: int = 32) -> str:
         raise ValueError(f"Cannot make safe names shorter than {_hash_length + 4}")
     name_hash = hashlib.sha256(name.encode("utf-8")).hexdigest()[:_hash_length]
     safe_name = _extract_safe_name(name, name_length)
-    if not safe_name.startswith(_alpha):
-        safe_name = f"x-{safe_name}"[:name_length].rstrip("-")
     return f"{safe_name}---{name_hash}"
 
 
@@ -117,58 +130,30 @@ def _fallback_safe_slug(
 
 
 def _fallback_multi_slug(names: Sequence[str], max_length: int = 48) -> str:
-    """KubeSpawner 7 multi-component slug fallback."""
+    """KubeSpawner 7 multi-component slug fallback.
+
+    Always returns a slug of the form ``{name1}--{name2}---{hash}``.
+    """
     if not names:
         raise ValueError("names must not be empty")
-    if all("--" not in name and _is_valid_default(name) for name in names):
-        slug = "--".join(names)
-        if len(slug) <= max_length:
-            return slug
 
     hasher = hashlib.sha256()
     hasher.update(names[0].encode("utf-8"))
     for name in names[1:]:
-        hasher.update(b"\x00")
+        # \xff is not valid in UTF-8, so it cannot appear in any encoded name
+        hasher.update(b"\xff")
         hasher.update(name.encode("utf-8"))
     slug_hash = hasher.hexdigest()[:_hash_length]
 
-    available_chars = max_length - (_hash_length + 3) - 2 * (len(names) - 1)
-    if available_chars < len(names):
+    available_chars = max_length - (_hash_length + 1)
+    # 2 chars per name for '--' delimiter (except last, accounted for by +1
+    # above instead of +3 for '---')
+    per_name = available_chars // len(names) - 2
+    if per_name < 1:
         raise ValueError(f"max_length={max_length} too small for {len(names)} names")
 
-    safe_parts = [_extract_safe_name(name, available_chars) for name in names]
-    if not safe_parts[0].startswith(_alpha):
-        safe_parts[0] = f"x-{safe_parts[0]}".rstrip("-")
-
-    if sum(len(part) for part in safe_parts) > available_chars:
-        # Allocate character budget across components, letting shorter parts
-        # donate unused characters to longer ones.
-        lengths = [len(part) for part in safe_parts]
-        remaining_budget = available_chars
-        remaining_indices = list(range(len(safe_parts)))
-        allocated = [0] * len(safe_parts)
-        while remaining_indices:
-            share = max(1, remaining_budget // len(remaining_indices))
-            short = [i for i in remaining_indices if lengths[i] <= share]
-            if not short:
-                base, extra = divmod(remaining_budget, len(remaining_indices))
-                for offset, idx in enumerate(remaining_indices):
-                    allocated[idx] = base + (1 if offset < extra else 0)
-                break
-            for idx in short:
-                allocated[idx] = lengths[idx]
-                remaining_budget -= lengths[idx]
-            remaining_indices = [i for i in remaining_indices if i not in short]
-        safe_parts = [
-            part[: allocated[i]].rstrip("-") for i, part in enumerate(safe_parts)
-        ]
-        if not safe_parts[0].startswith(_alpha):
-            safe_parts[0] = f"x-{safe_parts[0]}"[: max(1, allocated[0])].rstrip("-")
-
-    prefix = "--".join(part for part in safe_parts if part)
-    if not prefix or not prefix.startswith(_alpha):
-        prefix = f"x-{prefix}".rstrip("-")
-    return f"{prefix}---{slug_hash}"
+    name_slugs = [_extract_safe_name(name, per_name) for name in names]
+    return f"{'--'.join(name_slugs)}---{slug_hash}"
 
 
 try:

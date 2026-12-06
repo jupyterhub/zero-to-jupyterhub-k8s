@@ -39,6 +39,12 @@ def _short_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
 
 
+def _multi_hash(*names: str) -> str:
+    return hashlib.sha256(
+        b"\xff".join(name.encode("utf-8") for name in names)
+    ).hexdigest()[:8]
+
+
 def _create_hub_sqlite_db(
     db_path: Path,
     users: list[str],
@@ -121,24 +127,24 @@ def test_affected_usernames(username: str, expected_old: str, expected_new: str)
 
 
 @pytest.mark.parametrize(
-    ("username", "servername", "expect_changed", "expect_server_changed"),
+    ("username", "servername", "expect_server_changed"),
     [
-        ("alice", "gpu", False, False),
-        ("alice", "my-gpu", True, True),
-        ("alice-smith", "gpu", True, False),
-        ("alice", "My_Server", True, True),
-        ("a" * 30, "b" * 30, True, False),
-        ("123user", "gpu", True, False),
+        ("alice", "gpu", False),
+        ("alice", "my-gpu", True),
+        ("alice-smith", "gpu", False),
+        ("alice", "My_Server", True),
+        ("a" * 30, "b" * 30, False),
+        ("123user", "gpu", False),
     ],
 )
 def test_named_server_comparisons(
     username: str,
     servername: str,
-    expect_changed: bool,
     expect_server_changed: bool,
 ):
     diff = compare_slugs.compare_named_server(username, servername)
-    assert diff.changed is expect_changed
+    assert diff.changed is True
+    assert diff.user_server_changed is True
     assert diff.server_slug_changed is expect_server_changed
     assert compare_slugs._is_valid_object_name(diff.new_user_server)
     assert len(diff.new_user_server) <= 48
@@ -149,9 +155,44 @@ def test_named_server_comparisons(
 def test_named_server_hyphen_exact_values():
     diff = compare_slugs.compare_named_server("alice", "my-gpu")
     assert diff.old_user_server == "alice--my-2dgpu"
-    assert diff.new_user_server == "alice--my-gpu"
+    assert diff.new_user_server == f"alice--my-gpu---{_multi_hash('alice', 'my-gpu')}"
     assert diff.old_server_slug == "my-2dgpu"
     assert diff.new_server_slug == "my-gpu"
+
+
+@pytest.mark.parametrize(
+    ("username", "servername", "expected_new_user_server"),
+    [
+        ("alice", "gpu", f"alice--gpu---{_multi_hash('alice', 'gpu')}"),
+        (
+            "123user",
+            "456server",
+            f"x-123user--x-456server---{_multi_hash('123user', '456server')}",
+        ),
+        ("---", "!!!", f"x--x---{_multi_hash('---', '!!!')}"),
+        (
+            "a" * 30,
+            "b" * 30,
+            f"{'a' * 17}--{'b' * 17}---{_multi_hash('a' * 30, 'b' * 30)}",
+        ),
+        (
+            "alice",
+            "b" * 30,
+            f"alice--{'b' * 17}---{_multi_hash('alice', 'b' * 30)}",
+        ),
+    ],
+)
+def test_named_server_multi_slug_exact_values(
+    username: str,
+    servername: str,
+    expected_new_user_server: str,
+):
+    diff = compare_slugs.compare_named_server(username, servername)
+    assert diff.new_user_server == expected_new_user_server
+    assert (
+        compare_slugs._fallback_multi_slug([username, servername])
+        == expected_new_user_server
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -182,7 +223,9 @@ PARITY_NAMED_SERVERS = [
     ("Alice", "My_Server"),
     ("user@example.com", "notebook-1"),
     ("123user", "456server"),
+    ("---", "!!!"),
     ("a" * 30, "b" * 30),
+    ("alice", "b" * 30),
 ]
 
 
@@ -269,20 +312,22 @@ def test_sqlite_db_cli_and_stdin_pipe(tmp_path: Path):
     assert "123user" in out
     assert f"x-123user---{_short_hash('123user')}" in out
 
-    # Affected named servers appear in output
+    # Affected named servers appear in output (multi_slug always hashes user_server)
+    assert "alice/gpu" in out
+    assert f"alice--gpu---{_multi_hash('alice', 'gpu')}" in out
     assert "alice/my-gpu" in out
     assert "alice--my-2dgpu" in out
-    assert "alice--my-gpu" in out
+    assert f"alice--my-gpu---{_multi_hash('alice', 'my-gpu')}" in out
     assert "alice-smith/gpu" in out
     assert "alice-2dsmith--gpu" in out
+    assert f"alice-smith--gpu---{_multi_hash('alice-smith', 'gpu')}" in out
 
     # Unaffected entries are excluded from the affected tables
     assert "bob123" not in out
-    assert "alice/gpu" not in out
 
-    # Summary counts are accurate: 4 of 6 users affected, 2 of 3 named servers affected
+    # Summary counts are accurate: 4 of 6 users affected, 3 of 3 named servers affected
     assert "Users: 4 affected, 2 unaffected (6 total)" in out
-    assert "Named servers: 2 affected, 1 unaffected (3 total)" in out
+    assert "Named servers: 3 affected, 0 unaffected (3 total)" in out
 
 
 def test_sqlite_db_zero_affected_exits_cleanly(tmp_path: Path):
@@ -290,7 +335,7 @@ def test_sqlite_db_zero_affected_exits_cleanly(tmp_path: Path):
     db_url = _create_hub_sqlite_db(
         db_path,
         users=["alice", "bob123"],
-        spawners=[("alice", ""), ("alice", "gpu"), ("bob123", "")],
+        spawners=[("alice", ""), ("bob123", "")],
     )
 
     result = subprocess.run(
@@ -301,9 +346,8 @@ def test_sqlite_db_zero_affected_exits_cleanly(tmp_path: Path):
     )
     assert result.returncode == 0, result.stderr
     assert "No users affected by slug scheme change." in result.stdout
-    assert "No named servers affected by slug scheme change." in result.stdout
     assert "Users: 0 affected, 2 unaffected (2 total)" in result.stdout
-    assert "Named servers: 0 affected, 1 unaffected (1 total)" in result.stdout
+    assert "Named servers:" not in result.stdout
 
 
 def test_offline_cli_users_and_file(tmp_path: Path):
