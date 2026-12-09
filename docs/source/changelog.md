@@ -12,6 +12,33 @@ changes in pull requests], this list should be updated.
 [development releases]: https://hub.jupyter.org/helm-chart/#development-releases-jupyterhub
 [breaking changes in pull requests]: https://github.com/jupyterhub/zero-to-jupyterhub-k8s/pulls?q=is%3Apr+is%3Aclosed+label%3Abreaking
 
+## 4.5
+
+### 4.5.0 - 2026-12-09
+
+4.5.0 updates some package dependencies to address some minor vulnerabilities:
+
+```{important}
+This release addresses one moderate vulnerability affecting
+OIDC, Google, and Auth0, only when `allow_all` is True,  [GHSA-6rxj-xhrq-cww6]
+```
+
+[GHSA-6rxj-xhrq-cww6]: https://github.com/jupyterhub/oauthenticator/security/advisories/GHSA-6rxj-xhrq-cww6
+
+In order to get the patch, OAuthenticator is updated to 17.6.0,
+which also introduces the new generic OIDCOAuthenticator.
+
+Highlighting some package updates from chart 4.4.5 to 4.5.0:
+
+| Dependency                                                               | Version in 4.4.5 | Version in 4.5.0 | Changelog link                                                                     | Note                 |
+| ------------------------------------------------------------------------ | ---------------- | ---------------- | ---------------------------------------------------------------------------------- | -------------------- |
+| [kubespawner](https://github.com/jupyterhub/kubespawner)                 | 7.1.0            | 7.2.1            | [Changelog](https://jupyterhub-kubespawner.readthedocs.io/en/7.2.1/changelog.html) | Run in the `hub` pod |
+| [oauthenticator](https://github.com/jupyterhub/oauthenticator)           | 17.4.0           | 17.6.0           | [Changelog](https://oauthenticator.readthedocs.io/en/stable/changelog.html)        | Run in the `hub` pod |
+| [nativeauthenticator](https://github.com/jupyterhub/nativeauthenticator) | 1.3.0            | 1.4.0            | [Changelog](https://native-authenticator.readthedocs.io/en/1.4.0/)                 | Run in the `hub` pod |
+
+For a detailed list of Python dependencies in the `hub` pod's image,
+inspect the [images/hub/requirements.txt] file and use its git history to see what changes between tagged versions.
+
 ## 4.4
 
 ### 4.4.5 - 2026-11-06
