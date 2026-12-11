@@ -5,7 +5,7 @@
 # Config reference: https://github.com/your-tools/tbump#readme
 #
 [version]
-current = "5.0.0-0.dev"
+current = "5.0.0-beta.1"
 
 # match our prerelease prefixes
 # -alpha.1
