@@ -58,13 +58,13 @@ frozenlist==1.8.0
     # via
     #   aiohttp
     #   aiosignal
-google-auth==2.63.4
+google-auth==2.63.5
     # via google-auth-oauthlib
 google-auth-oauthlib==1.5.0
     # via oauthenticator
 greenlet==3.5.6
     # via sqlalchemy
-idna==3.21
+idna==3.22
     # via
     #   jsonschema
     #   jupyterhub
@@ -99,7 +99,7 @@ jupyterhub-firstuseauthenticator==1.1.1
     # via -r unfrozen/requirements.txt
 jupyterhub-hmacauthenticator==1.0
     # via -r unfrozen/requirements.txt
-jupyterhub-idle-culler==2.0.0
+jupyterhub-idle-culler==2.1.0
     # via -r unfrozen/requirements.txt
 jupyterhub-kubespawner==7.2.1
     # via -r unfrozen/requirements.txt
@@ -164,7 +164,7 @@ pycares==5.2.1
     # via aiodns
 pycparser==3.12
     # via cffi
-pycurl==7.49.0
+pycurl==7.49.1
     # via -r unfrozen/requirements.txt
 pydantic==2.14.4
     # via jupyterhub
