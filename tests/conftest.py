@@ -5,6 +5,7 @@ ref: https://docs.pytest.org/en/latest/writing_plugins.html#conftest-py-plugins
 
 import os
 import textwrap
+import time
 import uuid
 
 import pytest
@@ -125,8 +126,27 @@ class JupyterRequest:
         )
 
 
+@pytest.fixture(scope="module")
+def hub_up(request_data, pebble_acme_ca_cert):
+    req = JupyterRequest(request_data, pebble_acme_ca_cert)
+    # wait for the hub, up to 30 seconds
+    deadline = time.monotonic() + 30
+    hub_url = request_data["hub_url"]
+
+    while time.monotonic() < deadline:
+        try:
+            req.get("")
+        except Exception as e:
+            error = e
+            print(f"Waiting for hub at {hub_url}: {error}")
+            time.sleep(1)
+        else:
+            return
+    raise TimeoutError(f"Failed to connect to hub at {hub_url}: {error}")
+
+
 @pytest.fixture(scope="function")
-def api_request(request_data, pebble_acme_ca_cert):
+def api_request(request_data, pebble_acme_ca_cert, hub_up):
     return JupyterRequest(request_data, pebble_acme_ca_cert)
 
 
