@@ -169,6 +169,83 @@ singleuser:
 Note that for `storageClass:` we use the name that we specified
 above in `metadata.name`.
 
+#### Microsoft Azure (AKS)
+
+On Azure Kubernetes Service (AKS), you can use **Azure Files** with NFS 4.1 (`ReadWriteMany`) via the built-in `file.csi.azure.com` CSI driver to back per-user persistent home directories and an optional shared folder from a single `PersistentVolumeClaim`. Using a shared `ReadWriteMany` volume avoids per-node Managed Disk attachment limits, lets returning users resume their home directory on any node without waiting for a cloud disk detach/attach cycle, and allows all user pods to share a common `/home/shared` directory across nodes.
+
+First, create a `StorageClass` and a shared `ReadWriteMany` `PersistentVolumeClaim` (for example in `azurefiles-storage.yaml`):
+
+```yaml
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: azurefiles-jupyterhub-nfs
+provisioner: file.csi.azure.com
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+allowVolumeExpansion: true
+parameters:
+  protocol: nfs
+  skuName: PremiumV2_LRS
+mountOptions:
+  - nconnect=4
+  - noatime
+  - actimeo=30
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jupyterhub-azurefiles-shared
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: azurefiles-jupyterhub-nfs
+  resources:
+    requests:
+      storage: 100Gi
+```
+
+Apply it to your JupyterHub namespace with `kubectl --namespace=<your-namespace> apply -f azurefiles-storage.yaml`. See the [Azure Files CSI driver documentation](https://learn.microsoft.com/en-us/azure/aks/azure-csi-files-storage-provision) for available `skuName` options (such as `PremiumV2_LRS` for Provisioned v2 SSD shares) and optional `provisionedIops` / `provisionedBandwidth` parameters.
+
+Next, configure `config.yaml` to mount a per-user `subPath` (`home/{username}`) as `/home/jovyan`, mount the `shared` subdirectory at `/home/shared`, and direct Jupyter's runtime files and IPython SQLite history to a pod-local `emptyDir` at `/tmp`:
+
+```yaml
+singleuser:
+  uid: 1000
+  fsGid: 100
+  storage:
+    type: static
+    static:
+      pvcName: jupyterhub-azurefiles-shared
+      subPath: "home/{username}"
+    homeMountPath: /home/jovyan
+    extraVolumes:
+      1-jupyterhub-shared:
+        name: jupyterhub-shared
+        persistentVolumeClaim:
+          claimName: jupyterhub-azurefiles-shared
+      2-local-scratch:
+        name: local-scratch
+        emptyDir: {}
+    extraVolumeMounts:
+      1-jupyterhub-shared:
+        name: jupyterhub-shared
+        mountPath: /home/shared
+        subPath: shared
+      2-local-scratch:
+        name: local-scratch
+        mountPath: /tmp
+  extraEnv:
+    # Keep runtime sockets, IPython history.sqlite, and pip caches on pod-local /tmp
+    JUPYTER_RUNTIME_DIR: /tmp/jupyter-runtime
+    IPYTHONDIR: /tmp/ipython
+    PIP_CACHE_DIR: /tmp/pip-cache
+```
+
+```{note}
+Because each user's pod mounts only its own `subPath` (`home/{username}`), users cannot browse other users' home directories while still collaborating through `/home/shared`. Routing `JUPYTER_RUNTIME_DIR` and `IPYTHONDIR` to a pod-local `emptyDir` keeps lock-sensitive runtime files and IPython's `history.sqlite` off NFS.
+```
+
 ### Size of storage provisioned
 
 You can set the size of storage requested by JupyterHub in the `PVC` in
