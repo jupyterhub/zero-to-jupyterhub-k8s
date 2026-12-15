@@ -169,7 +169,7 @@ singleuser:
 Note that for `storageClass:` we use the name that we specified
 above in `metadata.name`.
 
-#### Microsoft Azure (AKS)
+#### Microsoft Azure with Azure Files
 
 On Azure Kubernetes Service (AKS), you can use **Azure Files** with NFS 4.1 (`ReadWriteMany`) via the built-in `file.csi.azure.com` CSI driver to back per-user persistent home directories and an optional shared folder from a single `PersistentVolumeClaim`. Using a shared `ReadWriteMany` volume avoids per-node Managed Disk attachment limits, lets returning users resume their home directory on any node without waiting for a cloud disk detach/attach cycle, and allows all user pods to share a common `/home/shared` directory across nodes.
 
