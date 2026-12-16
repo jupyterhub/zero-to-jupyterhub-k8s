@@ -1176,13 +1176,16 @@ properties:
       metrics:
         type: object
         additionalProperties: false
+        description: |
+          Configure access to the separate JupyterHub metrics service.
+          This section is only used if `hub.config.JupyterHub.metrics_port` is specified.
         properties:
           networkPolicy: *networkPolicy-spec
           service:
             type: object
             additionalProperties: false
             description: |
-              Object to configure the service the JupyterHub metrics will be exposed on
+              Configure the service the JupyterHub metrics will be exposed on.
             properties:
               type:
                 enum: [ClusterIP, NodePort, LoadBalancer, ExternalName]
@@ -1194,35 +1197,31 @@ properties:
                 type: object
                 additionalProperties: false
                 description: |
-                  Object to configure the ports the hub service will be deployed on.
+                  Configure the ports the hub-metrics service will use.
                 properties:
                   appProtocol:
                     type: [string, "null"]
                     description: |
-                      The application protocol to utilize with the Service port. This may be required when an external application attempts to make calls to the hub service with a protocol the hub does not support.
+                      Very unlikely to be used, but kept for completeness.
                   nodePort:
                     type: [integer, "null"]
                     minimum: 0
                     description: |
-                      The nodePort to deploy the hub service on.
+                      The nodePort for the hub-metrics service.
               annotations:
                 type: object
                 additionalProperties: false
                 patternProperties: *labels-and-annotations-patternProperties
                 description: |
-                  Kubernetes annotations to apply to the hub service.
+                  Kubernetes annotations to apply to the hub-metrics service.
               extraPorts:
                 type: array
                 description: |
-                  Extra ports to add to the Hub Service object besides `hub` / `8081`.
-                  This should be an array that includes `name`, `port`, and `targetPort`.
-                  See [Multi-port Services](https://kubernetes.io/docs/concepts/services-networking/service/#multi-port-services) for more details.
+                  Very unlikely to be used, but kept for completeness.
               loadBalancerIP:
                 type: [string, "null"]
                 description: |
-                  A public IP address the hub Kubernetes service should be exposed
-                  on. To expose the hub directly is not recommended. Instead route
-                  traffic through the proxy-public service towards the hub.
+                  Very unlikely to be used, but kept for completeness.
               ipFamilyPolicy: *ipFamilyPolicy-spec
               ipFamilies: *ipFamilies-spec
 
