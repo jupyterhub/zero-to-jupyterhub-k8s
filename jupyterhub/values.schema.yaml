@@ -1173,6 +1173,59 @@ properties:
               See the [Kubernetes docs](https://kubernetes.io/docs/concepts/services-networking/dual-stack/#services)
               for more info.
 
+      metrics:
+        type: object
+        additionalProperties: false
+        properties:
+          networkPolicy: *networkPolicy-spec
+          service:
+            type: object
+            additionalProperties: false
+            description: |
+              Object to configure the service the JupyterHub metrics will be exposed on
+            properties:
+              type:
+                enum: [ClusterIP, NodePort, LoadBalancer, ExternalName]
+                description: |
+                  The Kubernetes ServiceType to be used.
+
+                  The default type is `ClusterIP`, it is very unlikely that any other should be used.
+              ports:
+                type: object
+                additionalProperties: false
+                description: |
+                  Object to configure the ports the hub service will be deployed on.
+                properties:
+                  appProtocol:
+                    type: [string, "null"]
+                    description: |
+                      The application protocol to utilize with the Service port. This may be required when an external application attempts to make calls to the hub service with a protocol the hub does not support.
+                  nodePort:
+                    type: [integer, "null"]
+                    minimum: 0
+                    description: |
+                      The nodePort to deploy the hub service on.
+              annotations:
+                type: object
+                additionalProperties: false
+                patternProperties: *labels-and-annotations-patternProperties
+                description: |
+                  Kubernetes annotations to apply to the hub service.
+              extraPorts:
+                type: array
+                description: |
+                  Extra ports to add to the Hub Service object besides `hub` / `8081`.
+                  This should be an array that includes `name`, `port`, and `targetPort`.
+                  See [Multi-port Services](https://kubernetes.io/docs/concepts/services-networking/service/#multi-port-services) for more details.
+              loadBalancerIP:
+                type: [string, "null"]
+                description: |
+                  A public IP address the hub Kubernetes service should be exposed
+                  on. To expose the hub directly is not recommended. Instead route
+                  traffic through the proxy-public service towards the hub.
+              ipFamilyPolicy: *ipFamilyPolicy-spec
+              ipFamilies: *ipFamilies-spec
+
       pdb: &pdb-spec
         type: object
         additionalProperties: false

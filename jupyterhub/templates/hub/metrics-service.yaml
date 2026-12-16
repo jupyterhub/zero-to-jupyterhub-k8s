@@ -1,0 +1,50 @@
+{{- if .Values.hub.config.JupyterHub.metrics_port }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "jupyterhub.hub.fullname" . }}-metrics
+  labels:
+    {{- $_ := merge (dict "componentLabel" "hub-metrics") . }}
+    {{- include "jupyterhub.labels" $_ | nindent 4 }}
+  annotations:
+    {{- if not (index .Values.hub.metrics.service.annotations "prometheus.io/scrape") }}
+    prometheus.io/scrape: "true"
+    {{- end }}
+    {{- if not (index .Values.hub.metrics.service.annotations "prometheus.io/path") }}
+    prometheus.io/path: /metrics
+    {{- end }}
+    {{- if not (index .Values.hub.metrics.service.annotations "prometheus.io/port") }}
+    prometheus.io/port: {{ .Values.hub.config.JupyterHub.metrics_port }} | quote
+    {{- end }}
+    {{- with .Values.hub.metrics.service.annotations }}
+    {{- . | toYaml | nindent 4 }}
+    {{- end }}
+spec:
+  type: {{ .Values.hub.metrics.service.type }}
+  selector:
+    {{- include "jupyterhub.matchLabels" $_ | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.hub.config.JupyterHub.metrics_port }}
+      targetPort: metrics
+      {{- with .Values.hub.metrics.service.ports.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+      {{- with .Values.hub.metrics.service.ports.appProtocol }}
+      appProtocol: {{ . }}
+      {{- end }}
+
+    {{- with .Values.hub.metrics.service.extraPorts }}
+    {{- . | toYaml | nindent 4 }}
+    {{- end }}
+  {{- with .Values.hub.metrics.service.loadBalancerIP }}
+  loadBalancerIP: {{ . }}
+  {{- end }}
+  {{- with .Values.hub.metrics.service.ipFamilyPolicy }}
+  ipFamilyPolicy: {{ . }}
+  {{- end }}
+  {{- with .Values.hub.metrics.service.ipFamilies }}
+  ipFamilies:
+    {{- . | toYaml | nindent 4 }}
+  {{- end }}
+{{- end }}
