@@ -2,14 +2,13 @@ import json
 import os
 import subprocess
 from functools import lru_cache
-from pathlib import Path
 
 import pytest
+import requests
 import yaml
 
-here = Path(__file__).parents[1]
-
 RELEASE_NAME = os.getenv("HELM_RELEASE", "jupyterhub")
+METRICS_URL = os.environ.get("METRICS_URL", "http://local.jovyan.org:30050")
 
 
 @lru_cache
@@ -58,7 +57,7 @@ def test_metrics_resources(metrics_port, api_request):
         assert metrics_service is None
         assert metrics_netpol is None
         # verify regular metrics endpoint
-        r = api_request.get("metrics")
+        r = api_request.get("/metrics")
         assert r.status_code == 200
         # verify prometheus annotations on hub
         annotations = hub_service["metadata"]["annotations"]
@@ -70,31 +69,29 @@ def test_metrics_resources(metrics_port, api_request):
     else:
         assert metrics_service is not None
         assert metrics_netpol is not None
-        # verify regular metrics endpoint
-        r = api_request.get("metrics")
+        # verify regular metrics endpoint is disabled
+        r = api_request.get("/metrics")
         assert r.status_code == 404
-        # verify prometheus annotations on hub
+        # verify prometheus annotations on metrics service
         annotations = metrics_service["metadata"]["annotations"]
         assert annotations.get("prometheus.io/path") == "/metrics"
         assert annotations.get("prometheus.io/scrape") == "true"
         assert annotations.get("prometheus.io/port") == str(metrics_port)
+        # verify prometheus annotations not on metrics service
         hub_annotations = hub_service["metadata"]["annotations"]
         assert "prometheus.io/path" not in hub_annotations
         assert "prometheus.io/scrape" not in hub_annotations
         assert "prometheus.io/port" not in hub_annotations
+
         # verify hub deployment
         assert "metrics" in hub_ports
         assert hub_ports["metrics"]["containerPort"] == metrics_port
-        # verify service port mapping
-        metrics_port_spec = metrics_service["spec"]["ports"][0]
-        assert metrics_port_spec["name"] == "metrics"
-        assert metrics_port_spec["port"] == metrics_port
-        assert metrics_port_spec["targetPort"] == "metrics"
+
         # verify service selector
         assert metrics_service["spec"]["selector"]["app"] == "jupyterhub"
         assert metrics_service["spec"]["selector"]["component"] == "hub"
 
-        # verify netpol
+        # verify netpol selectors
         ingress = metrics_netpol["spec"]["ingress"]
         assert len(ingress) == 1
         rule = ingress[0]
@@ -113,3 +110,7 @@ def test_metrics_resources(metrics_port, api_request):
         assert (
             metrics_netpol["spec"]["podSelector"]["matchLabels"]["component"] == "hub"
         )
+
+        # make sure it works
+        r = requests.get(METRICS_URL + "/metrics")
+        assert r.status_code == 200

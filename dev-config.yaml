@@ -74,6 +74,11 @@ hub:
     requests:
       memory: 0
       cpu: 0
+  metrics:
+    service:
+      type: NodePort
+      ports:
+        nodePort: 30050
   extraConfig:
     # emit logs associated with our pytest tests
     test_hub_existing_secret: |
