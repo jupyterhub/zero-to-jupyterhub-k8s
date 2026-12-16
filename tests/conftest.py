@@ -5,12 +5,14 @@ ref: https://docs.pytest.org/en/latest/writing_plugins.html#conftest-py-plugins
 
 import os
 import textwrap
-import time
 import uuid
+from functools import partialmethod
 
 import pytest
 import requests
 import yaml
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 
 def pytest_configure(config):
@@ -88,65 +90,38 @@ class JupyterRequest:
     def __init__(self, request_data, pebble_acme_ca_cert):
         self.request_data = request_data
         self.pebble_acme_ca_cert = pebble_acme_ca_cert
+        self.session = requests.Session()
+        # retry ConnectionRefused to give the Hub a chance to respond
+        # backoff is [0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 5, 5]
+        # total timeout is 6.3 + 5 * (total - 6) = 6.3 + 20 = 26.3
+        retries = Retry(
+            total=10,
+            backoff_factor=0.1,
+            backoff_max=5,
+            allowed_methods={"GET", "POST", "PUT", "DELETE", "HEAD"},
+        )
+        self.session.mount(request_data["hub_url"], HTTPAdapter(max_retries=retries))
 
     def _setup_kwargs(self, kwargs):
         kwargs["headers"] = kwargs.get("headers", self.request_data["headers"])
         kwargs["timeout"] = kwargs.get("timeout", self.request_data["request_timeout"])
 
-    def delete(self, api, **kwargs):
+    def request(self, method, api, **kwargs):
         self._setup_kwargs(kwargs)
-        return requests.delete(
+        return self.session.request(
+            method,
             self.request_data["hub_url"] + api,
             verify=self.pebble_acme_ca_cert,
             **kwargs,
         )
 
-    def get(self, api, **kwargs):
-        self._setup_kwargs(kwargs)
-        return requests.get(
-            self.request_data["hub_url"] + api,
-            verify=self.pebble_acme_ca_cert,
-            **kwargs,
-        )
-
-    def post(self, api, **kwargs):
-        self._setup_kwargs(kwargs)
-        return requests.post(
-            self.request_data["hub_url"] + api,
-            verify=self.pebble_acme_ca_cert,
-            **kwargs,
-        )
-
-    def put(self, api, **kwargs):
-        self._setup_kwargs(kwargs)
-        return requests.put(
-            self.request_data["hub_url"] + api,
-            verify=self.pebble_acme_ca_cert,
-            **kwargs,
-        )
-
-
-@pytest.fixture(scope="module")
-def hub_up(request_data, pebble_acme_ca_cert):
-    req = JupyterRequest(request_data, pebble_acme_ca_cert)
-    # wait for the hub, up to 30 seconds
-    deadline = time.monotonic() + 30
-    hub_url = request_data["hub_url"]
-
-    while time.monotonic() < deadline:
-        try:
-            req.get("")
-        except Exception as e:
-            error = e
-            print(f"Waiting for hub at {hub_url}: {error}")
-            time.sleep(1)
-        else:
-            return
-    raise TimeoutError(f"Failed to connect to hub at {hub_url}: {error}")
+    get = partialmethod(request, "GET")
+    post = partialmethod(request, "POST")
+    put = partialmethod(request, "PUT")
 
 
 @pytest.fixture(scope="function")
-def api_request(request_data, pebble_acme_ca_cert, hub_up):
+def api_request(request_data, pebble_acme_ca_cert):
     return JupyterRequest(request_data, pebble_acme_ca_cert)
 
 
