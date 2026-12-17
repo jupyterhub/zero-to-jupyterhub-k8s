@@ -40,6 +40,10 @@ AsyncHTTPClient.configure("tornado.curl_httpclient.CurlAsyncHTTPClient")
 
 c.JupyterHub.spawner_class = "kubespawner.KubeSpawner"
 
+# configure metrics port for separate service
+if get_config("hub.metrics.service.enabled"):
+    c.JupyterHub.metrics_port = get_config("hub.metrics.port")
+
 # Connect to a proxy running in a different pod. Note that *_SERVICE_*
 # environment variables are set by Kubernetes for Services
 c.ConfigurableHTTPProxy.api_url = (

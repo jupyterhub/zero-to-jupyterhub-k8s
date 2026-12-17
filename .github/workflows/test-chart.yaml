@@ -132,12 +132,13 @@ jobs:
             test: install
             # Also test arm64
             os: ubuntu-24.04-arm
-          - k3s-channel: stable # also test hub-slim, and prePuller.hook
+          - k3s-channel: stable # also test hub-slim, and prePuller.hook, and metrics service
             test: install
             local-chart-extra-args: >-
               --set hub.image.name=quay.io/jupyterhub/k8s-hub-slim
               --set prePuller.hook.enabled=true
               --set prePuller.hook.pullOnlyOnChanges=true
+              --set hub.metrics.service.enabled=true
             os: ubuntu-24.04
           - k3s-channel: v1.37 # also test hub.existingSecret and subdomain_host
             test: install

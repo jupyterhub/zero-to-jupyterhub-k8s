@@ -202,6 +202,10 @@ spec:
           ports:
             - name: http
               containerPort: 8081
+          {{- if .Values.hub.metrics.service.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.hub.metrics.port }}
+          {{- end }}
           {{- if .Values.hub.livenessProbe.enabled }}
           {{- /* NOTE:
             We don't know how long hub database upgrades could take so having a

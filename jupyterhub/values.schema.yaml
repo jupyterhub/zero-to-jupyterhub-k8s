@@ -1173,6 +1173,69 @@ properties:
               See the [Kubernetes docs](https://kubernetes.io/docs/concepts/services-networking/dual-stack/#services)
               for more info.
 
+      metrics:
+        type: object
+        additionalProperties: false
+        description: |
+          Configure access to the separate JupyterHub metrics service (`hub-metrics`).
+          Enable the metrics service by setting `metrics.service.enabled` to true.
+        properties:
+          port:
+            type: number
+            description: |
+              The port on which to run the metrics service.
+              MUST NOT be set via pass-through hub.config.JupyterHub.metrics_port.
+          networkPolicy: *networkPolicy-spec
+          service:
+            type: object
+            additionalProperties: false
+            description: |
+              Configure the `hub-metrics` service.
+            properties:
+              enabled:
+                type: boolean
+                description: |
+                  Expose prometheus metrics on a separate port and Service (`hub-metrics`).
+                  This endpoint will not be authenticated.
+              type:
+                enum: [ClusterIP, NodePort, LoadBalancer, ExternalName]
+                description: |
+                  The Kubernetes ServiceType to be used.
+
+                  The default type is `ClusterIP`, it is very unlikely that any other should be used.
+              ports:
+                type: object
+                additionalProperties: false
+                description: |
+                  Configure the ports the hub-metrics service will use.
+                properties:
+                  appProtocol:
+                    type: [string, "null"]
+                    description: |
+                      Very unlikely to be used, but kept for completeness.
+                  nodePort:
+                    type: [integer, "null"]
+                    minimum: 0
+                    description: |
+                      The nodePort for the hub-metrics service.
+                      Unlikley to be used, except for testing.
+              annotations:
+                type: object
+                additionalProperties: false
+                patternProperties: *labels-and-annotations-patternProperties
+                description: |
+                  Kubernetes annotations to apply to the hub-metrics service.
+              extraPorts:
+                type: array
+                description: |
+                  Very unlikely to be used, but kept for completeness.
+              loadBalancerIP:
+                type: [string, "null"]
+                description: |
+                  Very unlikely to be used, but kept for completeness.
+              ipFamilyPolicy: *ipFamilyPolicy-spec
+              ipFamilies: *ipFamilies-spec
+
       pdb: &pdb-spec
         type: object
         additionalProperties: false

@@ -36,6 +36,24 @@ hub:
     JupyterHub:
       admin_access: true
       authenticator_class: dummy
+  metrics:
+    port: 5000
+    service:
+      enabled: false
+      type: ClusterIP
+      annotations: {}
+      ports:
+        nodePort:
+        appProtocol:
+      extraPorts: []
+      loadBalancerIP:
+      ipFamilyPolicy: PreferDualStack
+      ipFamilies: []
+    networkPolicy:
+      enabled: true
+      ingress: []
+      interNamespaceAccessLabels: ignore
+      allowedIngressPorts: []
   service:
     type: ClusterIP
     annotations: {}

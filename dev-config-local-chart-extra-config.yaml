@@ -38,3 +38,10 @@ proxy:
     #        deployment autohttps ...` step in test-chart.yaml.
     #
     command: ["sh", "-c", "sleep 10 && /entrypoint.sh traefik"]
+
+hub:
+  metrics:
+    service:
+      type: NodePort
+      ports:
+        nodePort: 30050
