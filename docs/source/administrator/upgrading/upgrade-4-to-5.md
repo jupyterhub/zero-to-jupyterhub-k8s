@@ -15,7 +15,7 @@ This mostly comes in the form of some upgraded packages, described below.
 
 ## JupyterHub 6
 
-zero-to-jupyterhub 6.0 upgrades the JupyterHub version from 5.5.5 to 6.2.0.
+zero-to-jupyterhub 5.0 upgrades the JupyterHub version from 5.5.5 to 6.3.0.
 As major upgrades go, this is not a big one.
 It does include a tiny database schema upgrade, so make sure to backup your database before upgrading.
 If you use sqlite (the default), JupyterHub does this automatically.
@@ -29,10 +29,33 @@ Especially if you use features like:
 - named servers
 - passing spawn options via URL or API
 
-- [JupyterHub changelog](https://jupyterhub.readthedocs.io/en/6.2.0/reference/changelog.html)
-- [Upgrading to JupyterHub 6](https://jupyterhub.readthedocs.io/en/6.2.0/howto/upgrading-v6.html)
+- [JupyterHub changelog](https://jupyterhub.readthedocs.io/en/6.3.0/reference/changelog.html)
+- [Upgrading to JupyterHub 6](https://jupyterhub.readthedocs.io/en/6.3.0/howto/upgrading-v6.html)
 
 :::
+
+### OIDC
+
+JupyterHub is now an [OIDC provider](inv:jupyterhub#oidc), enabling easier integration of JupyterHub authentication with other services.
+
+### Metrics service
+
+JupyterHub's prometheus metrics can now be served on their own port/service, instead of exposing it on the public JupyterHub endpoint.
+To enable the `hub-metrics` service, set:
+
+```yaml
+hub:
+  metrics:
+    service:
+      enabled: true
+```
+
+This service will not be authenticated, but is protected by network policies,
+and only accessible to pods with the label:
+
+```yaml
+hub.jupyter.org/network-access-metrics: "true"
+```
 
 ### Named server restrictions
 
