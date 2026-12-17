@@ -202,9 +202,9 @@ spec:
           ports:
             - name: http
               containerPort: 8081
-          {{- if .Values.hub.config.JupyterHub.metrics_port }}
+          {{- if .Values.hub.metrics.service.enabled }}
             - name: metrics
-              containerPort: {{ .Values.hub.config.JupyterHub.metrics_port }}
+              containerPort: {{ .Values.hub.metrics.port }}
           {{- end }}
           {{- if .Values.hub.livenessProbe.enabled }}
           {{- /* NOTE:

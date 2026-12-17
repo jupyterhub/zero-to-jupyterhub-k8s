@@ -4,13 +4,19 @@ ref: https://docs.pytest.org/en/latest/writing_plugins.html#conftest-py-plugins
 """
 
 import os
+import subprocess
 import textwrap
 import time
 import uuid
+from collections.abc import Mapping
+from pathlib import Path
 
 import pytest
 import requests
 import yaml
+
+RELEASE_NAME = os.getenv("HELM_RELEASE", "jupyterhub")
+ROOT = Path(__file__).parents[1]
 
 
 def pytest_configure(config):
@@ -177,3 +183,48 @@ def extra_files_test_command():
         cat /tmp/binaryData.txt | grep -- "hello world" || exit 9
         cat /tmp/stringData.txt | grep -- "hello world" || exit 10
         """).strip()
+
+
+def _merge_dictionaries(a, b):
+    """Merge two dictionaries recursively.
+
+    Simplified From https://stackoverflow.com/a/7205107
+    """
+    merged = a.copy()
+    for key in b:
+        if key in a:
+            if isinstance(a[key], Mapping) and isinstance(b[key], Mapping):
+                merged[key] = _merge_dictionaries(a[key], b[key])
+            else:
+                merged[key] = b[key]
+        else:
+            merged[key] = b[key]
+    return merged
+
+
+def _get_values():
+    chart_values_yaml = subprocess.check_output(
+        [
+            "helm",
+            "show",
+            "values",
+            "jupyterhub",
+        ],
+        cwd=ROOT,
+    )
+    chart_values = yaml.safe_load(chart_values_yaml)
+    config_values_yaml = subprocess.check_output(
+        [
+            "helm",
+            "get",
+            "values",
+            RELEASE_NAME,
+        ]
+    )
+    config_values = yaml.safe_load(config_values_yaml)
+    return _merge_dictionaries(chart_values, config_values)
+
+
+@pytest.fixture(scope="session")
+def values():
+    return _get_values()

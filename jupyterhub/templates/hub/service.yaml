@@ -5,7 +5,7 @@ metadata:
   labels:
     {{- include "jupyterhub.labels" . | nindent 4 }}
   annotations:
-    {{- if not .Values.hub.config.JupyterHub.metrics_port }}
+    {{- if not .Values.hub.metrics.service.enabled }}
     {{- if not (index .Values.hub.service.annotations "prometheus.io/scrape") }}
     prometheus.io/scrape: "true"
     {{- end }}

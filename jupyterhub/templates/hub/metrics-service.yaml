@@ -1,4 +1,4 @@
-{{- if .Values.hub.config.JupyterHub.metrics_port }}
+{{- if .Values.hub.metrics.service.enabled }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -14,7 +14,7 @@ metadata:
     prometheus.io/path: /metrics
     {{- end }}
     {{- if not (index .Values.hub.metrics.service.annotations "prometheus.io/port") }}
-    prometheus.io/port: {{ .Values.hub.config.JupyterHub.metrics_port | quote }}
+    prometheus.io/port: {{ .Values.hub.metrics.port | quote }}
     {{- end }}
     {{- with .Values.hub.metrics.service.annotations }}
     {{- . | toYaml | nindent 4 }}
@@ -25,7 +25,7 @@ spec:
     {{- include "jupyterhub.matchLabels" . | nindent 4 }}
   ports:
     - name: metrics
-      port: {{ .Values.hub.config.JupyterHub.metrics_port }}
+      port: {{ .Values.hub.metrics.port }}
       targetPort: metrics
       {{- with .Values.hub.metrics.service.ports.nodePort }}
       nodePort: {{ . }}

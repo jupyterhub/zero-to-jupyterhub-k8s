@@ -37,7 +37,9 @@ hub:
       admin_access: true
       authenticator_class: dummy
   metrics:
+    port: 5000
     service:
+      enabled: false
       type: ClusterIP
       annotations: {}
       ports:

@@ -1177,16 +1177,26 @@ properties:
         type: object
         additionalProperties: false
         description: |
-          Configure access to the separate JupyterHub metrics service.
-          This section is only used if `hub.config.JupyterHub.metrics_port` is specified.
+          Configure access to the separate JupyterHub metrics service (`hub-metrics`).
+          Enable the metrics service by setting `metrics.service.enabled` to true.
         properties:
+          port:
+            type: number
+            description: |
+              The port on which to run the metrics service.
+              MUST NOT be set via pass-through hub.config.JupyterHub.metrics_port.
           networkPolicy: *networkPolicy-spec
           service:
             type: object
             additionalProperties: false
             description: |
-              Configure the service the JupyterHub metrics will be exposed on.
+              Configure the `hub-metrics` service.
             properties:
+              enabled:
+                type: boolean
+                description: |
+                  Expose prometheus metrics on a separate port and Service (`hub-metrics`).
+                  This endpoint will not be authenticated.
               type:
                 enum: [ClusterIP, NodePort, LoadBalancer, ExternalName]
                 description: |
@@ -1208,6 +1218,7 @@ properties:
                     minimum: 0
                     description: |
                       The nodePort for the hub-metrics service.
+                      Unlikley to be used, except for testing.
               annotations:
                 type: object
                 additionalProperties: false

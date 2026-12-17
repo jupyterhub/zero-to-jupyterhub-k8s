@@ -1,38 +1,21 @@
 import json
 import os
 import subprocess
-from functools import lru_cache
 
 import pytest
 import requests
-import yaml
 
 RELEASE_NAME = os.getenv("HELM_RELEASE", "jupyterhub")
 METRICS_URL = os.environ.get("METRICS_URL", "http://local.jovyan.org:30050")
 
 
-@lru_cache
-def get_values():
-    values_yaml = subprocess.check_output(
-        [
-            "helm",
-            "get",
-            "values",
-            RELEASE_NAME,
-        ]
-    )
-    return yaml.safe_load(values_yaml)
-
-
-@pytest.fixture(scope="session")
-def metrics_port():
-    values = get_values()
-    return (
-        values.get("hub", {})
-        .get("config", {})
-        .get("JupyterHub", {})
-        .get("metrics_port", None)
-    )
+@pytest.fixture
+def metrics_port(values):
+    metrics = values["hub"]["metrics"]
+    metrics_service = metrics["service"]
+    if metrics_service["enabled"]:
+        return metrics["port"]
+    return None
 
 
 def kubectl_json(*args):
