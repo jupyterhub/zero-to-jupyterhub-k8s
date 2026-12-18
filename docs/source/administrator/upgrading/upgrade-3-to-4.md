@@ -94,6 +94,34 @@ singleuser:
 which applies the previous 'escape' scheme to the subPath.
 Alternatively, you can keep the new scheme, and perform a one-time migration to move files for the affected usernames.
 
+### Checking which users and named servers are affected
+
+Before switching to KubeSpawner 7's default `safe` slug scheme (or after upgrading, to identify entries that need migration), you can run the `compare_slugs.py` script below against your Hub database.
+It works on both Z2JH 3.\* (KubeSpawner 6) and Z2JH 4.\* (KubeSpawner 7+) Hub pods, reads the Hub database in read-only mode, and reports every existing user and named server whose slug changes between the `escape` and `safe` schemes.
+
+Save the following script as `compare_slugs.py`:
+
+```{literalinclude} ../compare_slugs.py
+:language: python
+:caption: compare_slugs.py
+```
+
+Run it inside the Hub pod by piping it to `python3 -` (add `--namespace <k8s-namespace>` to both `kubectl` commands if your Hub is not in the default namespace):
+
+```bash
+cat compare_slugs.py | kubectl exec -i $(kubectl get pod -l component=hub -o name) -- python3 -
+```
+
+You can also run the script locally without connecting to a cluster to check a list of usernames directly (`python3 compare_slugs.py --users alice alice-smith` or `--file usernames.txt`), or point it at a database backup with `--db-url sqlite:///path/to/jupyterhub.sqlite`.
+
+#### Interpreting the output
+
+The script lists each affected user and named server with its old (`escape`) and new (`safe`) slug, followed by a summary count of affected and unaffected entries:
+
+- **Zero users and named servers affected**: None of your existing usernames or named servers change between `escape` and `safe` (for example, all names are lowercase alphanumeric, start with a letter, and are 48 characters or fewer). You can safely proceed with the default `slug_scheme: safe`.
+- **Static storage (`singleuser.storage.type: static`) with affected users**: Either set `singleuser.storage.static.subPath: "{escaped_username}"` as shown above to keep mounting existing paths, or migrate each affected user's directory from the `escape (old)` path to the `safe (new)` path.
+- **Custom templates or dynamic PVCs with affected users or named servers**: Either migrate the affected paths/PVCs to match the `safe (new)` slugs (using `{user_server}` for named-server templates), or keep KubeSpawner 6's behavior globally by setting `hub.config.KubeSpawner.slug_scheme: escape`.
+
 :::{seealso}
 
 - [KubeSpawner changelog](https://jupyterhub-kubespawner.readthedocs.io/en/latest/changelog.html)

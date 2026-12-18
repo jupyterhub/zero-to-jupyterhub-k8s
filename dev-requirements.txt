@@ -12,6 +12,9 @@ pytest>=3.7.1
 pyyaml
 requests
 
+# used by tests/test_compare_slugs.py to verify parity with KubeSpawner 7 slugs
+jupyterhub-kubespawner==7.2.0
+
 # click is used to make cli scripts
 click
 
